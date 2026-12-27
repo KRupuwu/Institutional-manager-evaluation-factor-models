@@ -1,4 +1,7 @@
 {
+  "data_source": "synthetic",
+  "built_on": "2026-12-27",
+  "benchmark": "SPY",
   "tickers": [
     "SPY",
     "IWM",
@@ -23,9 +26,10 @@
     "EEM": "Emerging Markets",
     "VNQ": "US REITs"
   },
-  "start_date": "2005-02-28",
+  "start_date": "2005-01-31",
   "end_date": "2025-12-31",
-  "n_months": 251,
+  "n_months": 252,
+  "first_month_by_ticker": {},
   "factor_columns": [
     "Mkt-RF",
     "SMB",

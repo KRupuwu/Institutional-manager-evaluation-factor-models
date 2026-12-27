@@ -1,13 +1,20 @@
-pandas>=2.0
-numpy>=1.24
-yfinance>=0.2.28
-pandas-datareader>=0.10
+# Core analytics
+numpy>=1.26
+pandas>=2.2
+scipy>=1.11
 statsmodels>=0.14
-matplotlib>=3.7
-seaborn>=0.12
-scipy>=1.10
-cvxpy>=1.4
-openpyxl>=3.1
-jupyter>=1.0
-streamlit>=1.32
+
+# Live data
+yfinance>=0.2.54
+
+# Charts, notebooks and dashboard
+matplotlib>=3.8
+seaborn>=0.13
 plotly>=5.20
+streamlit>=1.50
+nbconvert>=7.16
+ipykernel>=6.29
+
+# Tests
+pytest>=8.0
+flake8>=7.0

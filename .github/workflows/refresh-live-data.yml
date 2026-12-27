@@ -1,0 +1,35 @@
+# Downloads real market data, re-runs every notebook and commits the results.
+# Start it from the Actions tab: "Refresh with live data" > "Run workflow".
+name: Refresh with live data
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    env:
+      DATA_SOURCE: live
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Execute notebooks on live data
+        run: |
+          for notebook in notebooks/0*.ipynb; do
+            jupyter nbconvert --to notebook --execute --inplace "$notebook"
+          done
+      - run: pytest -q
+      - name: Commit refreshed data, notebooks and charts
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data_raw data_processed notebooks reports
+          git diff --cached --quiet || git commit -m "Refresh data, notebooks and charts from live sources"
+          git push

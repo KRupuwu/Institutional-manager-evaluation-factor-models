@@ -115,7 +115,8 @@ def optimize_min_volatility(
     returns_df: pd.DataFrame,
     max_weight: float = 0.25,
     min_weight: float = 0.0,
-    target_return: float = None
+    target_return: float = None,
+    rf_annual: float = 0.0
 ) -> dict:
     """
     Find the minimum volatility portfolio (optionally with a return floor).
@@ -164,7 +165,7 @@ def optimize_min_volatility(
         "weights": pd.Series(optimal_weights, index=returns_df.columns),
         "annual_return": opt_ret,
         "annual_volatility": opt_vol,
-        "sharpe": opt_ret / opt_vol if opt_vol > 0 else 0,
+        "sharpe": (opt_ret - rf_annual) / opt_vol if opt_vol > 0 else 0,
         "success": result.success,
     }
 
@@ -228,7 +229,11 @@ def backtest_portfolio(
     weights: pd.Series
 ) -> pd.Series:
     """
-    Backtest a static allocation using historical returns.
+    Apply fixed weights to historical returns, rebalanced monthly.
+
+    If the weights were optimized on these same returns, the result is
+    in-sample and flatters the strategy. Use walk_forward_backtest for an
+    out-of-sample test.
 
     Parameters
     ----------
@@ -245,3 +250,40 @@ def backtest_portfolio(
     aligned_weights = weights.reindex(returns_df.columns).fillna(0)
     portfolio_rets = (returns_df * aligned_weights).sum(axis=1)
     return portfolio_rets
+
+
+def walk_forward_backtest(
+    returns_df: pd.DataFrame,
+    rf: pd.Series,
+    objective: str = "max_sharpe",
+    window: int = 60,
+    rebalance_every: int = 12,
+    max_weight: float = 0.25
+) -> tuple:
+    """
+    Out-of-sample backtest.
+
+    At each rebalance date, weights are estimated from the previous `window`
+    months only, then held for the next `rebalance_every` months. No return is
+    ever used to choose the weights that are applied to it.
+
+    Returns
+    -------
+    tuple of (monthly portfolio returns, weights by rebalance date)
+    """
+    pieces, weights = [], {}
+    for start in range(window, len(returns_df), rebalance_every):
+        history = returns_df.iloc[start - window:start]
+        holding = returns_df.iloc[start:start + rebalance_every]
+        if objective == "max_sharpe":
+            rf_annual = rf.loc[history.index].mean() * 12
+            result = optimize_max_sharpe(history, max_weight, 0.0, rf_annual)
+        elif objective == "min_vol":
+            result = optimize_min_volatility(history, max_weight)
+        else:
+            raise ValueError("objective must be 'max_sharpe' or 'min_vol'")
+        weights[holding.index[0]] = result["weights"]
+        pieces.append(backtest_portfolio(holding, result["weights"]))
+    if not pieces:
+        raise ValueError(f"At least {window + 1} months of returns are required")
+    return pd.concat(pieces), pd.DataFrame(weights).T

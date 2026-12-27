@@ -1,0 +1,6 @@
+,CAGR (%),Vol (%),Sharpe,Max DD (%)
+SPY Only,4.42,16.62,0.22,-34.66
+Equal-Weight,4.28,16.57,0.22,-39.94
+Max Sharpe (walk-forward),4.09,16.87,0.2,-33.94
+Min Volatility (walk-forward),5.31,15.36,0.28,-34.21
+Max Sharpe (hindsight),6.05,15.23,0.33,-30.57

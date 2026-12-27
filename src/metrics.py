@@ -1,15 +1,12 @@
 """
 metrics.py - Performance and risk measurement utilities
 
-These are the core metrics that institutional investors compute
-when monitoring external managers. Every pension fund, endowment,
-and foundation reports these regularly.
+Core metrics for monitoring external managers.
 
 Key concepts:
 - CAGR: Compound Annual Growth Rate (geometric mean return)
 - Sharpe Ratio: Risk-adjusted return (excess return / volatility)
 - Max Drawdown: Worst peak-to-trough decline
-- Information Ratio: Active return / tracking error vs benchmark
 """
 
 import pandas as pd
@@ -50,21 +47,20 @@ def sharpe_ratio(returns: pd.Series, rf_monthly: pd.Series = None) -> float:
     """
     Annualized Sharpe Ratio.
 
-    Formula: (annualized_excess_return) / annualized_volatility
+    Formula: (mean monthly excess return * 12) / (monthly std * sqrt(12))
 
-    If rf_monthly is provided, excess = returns - rf.
-    Otherwise assumes returns are already excess returns.
+    If rf_monthly is provided, excess = returns - rf. Otherwise the input
+    must already be excess returns; passing total returns without a
+    risk-free rate overstates the ratio.
 
-    The Sharpe ratio is the single most important risk-adjusted
-    metric in institutional investing. A Sharpe > 1.0 is considered
-    strong; > 0.5 is acceptable for most long-only strategies.
+    The arithmetic mean is used, matching rolling_sharpe and optimizer.py.
     """
     if rf_monthly is not None:
         excess = returns - rf_monthly
     else:
         excess = returns
 
-    ann_ret = cagr(excess)
+    ann_ret = excess.mean() * 12
     ann_vol = annualized_vol(excess)
 
     if ann_vol == 0 or np.isnan(ann_vol):
@@ -72,24 +68,36 @@ def sharpe_ratio(returns: pd.Series, rf_monthly: pd.Series = None) -> float:
     return ann_ret / ann_vol
 
 
+def downside_deviation(returns: pd.Series, target: float = 0.0) -> float:
+    """
+    Annualized downside deviation (target semideviation).
+
+    Formula: sqrt(mean(min(return - target, 0)^2)) * sqrt(12)
+
+    All months are in the denominator. Taking the standard deviation of the
+    negative months alone is a common error: it measures how much losses
+    differ from one another, not how large they are.
+    """
+    shortfall = np.minimum(returns - target, 0.0)
+    return np.sqrt((shortfall ** 2).mean()) * np.sqrt(12)
+
+
 def sortino_ratio(returns: pd.Series, rf_monthly: pd.Series = None) -> float:
     """
     Annualized Sortino Ratio.
 
-    Like Sharpe but uses downside deviation instead of total volatility.
-    This penalizes only negative volatility, which is what investors
-    actually care about (nobody complains about upside surprise).
+    Like Sharpe, but divides by downside deviation, so that only returns
+    below the risk-free rate count as risk.
 
-    Formula: annualized_excess_return / (downside_deviation * sqrt(12))
+    Formula: (mean monthly excess return * 12) / downside_deviation
     """
     if rf_monthly is not None:
         excess = returns - rf_monthly
     else:
         excess = returns
 
-    ann_ret = cagr(excess)
-    downside = excess[excess < 0]
-    down_dev = downside.std() * np.sqrt(12)
+    ann_ret = excess.mean() * 12
+    down_dev = downside_deviation(excess)
 
     if down_dev == 0 or np.isnan(down_dev):
         return np.nan
@@ -100,8 +108,7 @@ def max_drawdown(returns: pd.Series) -> float:
     """
     Maximum drawdown: worst peak-to-trough decline.
 
-    This is the single most scrutinized risk metric in institutional
-    due diligence. A manager who loses 40% will need to gain 67%
+    A manager who loses 40% will need to gain 67%
     just to get back to even.
 
     Returns a negative number (e.g., -0.35 means -35% drawdown).
@@ -207,7 +214,8 @@ def rolling_sharpe(returns: pd.Series, rf_monthly: pd.Series = None,
 
 def compute_summary_table(
     returns_df: pd.DataFrame,
-    rf_series: pd.Series = None
+    rf_series: pd.Series = None,
+    decimals: int = 2
 ) -> pd.DataFrame:
     """
     Compute a full summary statistics table for all strategies.
@@ -244,5 +252,4 @@ def compute_summary_table(
         }
 
     table = pd.DataFrame(results).T
-    table = table.round(2)
-    return table
+    return table if decimals is None else table.round(decimals)
